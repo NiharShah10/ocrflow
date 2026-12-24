@@ -1,6 +1,6 @@
-const DEFAULT_GEMINI_MODEL = 'gemini-flash-latest';
+const DEFAULT_GEMINI_MODEL = 'gemini-flash-lite-latest';
 const GEMINI_TIMEOUT_MS =
-  Number.parseInt(process.env.GEMINI_OCR_TIMEOUT_MS, 10) || 15000;
+  Number.parseInt(process.env.GEMINI_OCR_TIMEOUT_MS, 10) || 25000;
 const NO_TEXT_SENTINEL = 'NO_TEXT_FOUND';
 
 function getGeminiConfig() {
