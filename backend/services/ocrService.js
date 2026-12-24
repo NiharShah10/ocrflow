@@ -14,6 +14,13 @@ const CACHE_PATH =
   process.env.TESSERACT_CACHE_PATH?.trim() ||
   path.join(os.tmpdir(), 'ocr-tesseract-cache');
 
+let WORKER_PATH;
+try {
+  WORKER_PATH = require.resolve('tesseract.js/src/worker-script/node/index.js');
+} catch {
+  WORKER_PATH = undefined;
+}
+
 const OCR_TIMEOUT_MS =
   Number.parseInt(process.env.OCR_TIMEOUT_MS, 10) || 45000;
 
@@ -244,9 +251,16 @@ async function extractTextFromImage(
   let timeoutId;
 
   const runOcr = (async () => {
-    const createdWorker = await createWorker(language, OEM.LSTM_ONLY, {
-      cachePath: CACHE_PATH
-    });
+    const workerOptions = {
+      cachePath: CACHE_PATH,
+      ...(WORKER_PATH ? { workerPath: WORKER_PATH } : {})
+    };
+
+    const createdWorker = await createWorker(
+      language,
+      OEM.LSTM_ONLY,
+      workerOptions
+    );
 
     if (timedOut) {
       await createdWorker.terminate().catch(() => {});
