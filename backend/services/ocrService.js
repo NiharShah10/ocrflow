@@ -2,6 +2,10 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { createWorker, OEM } = require('tesseract.js');
+const {
+  isGeminiConfigured,
+  extractTextWithGemini
+} = require('./geminiOcrService');
 
 const DEFAULT_LANGUAGE = 'eng';
 
@@ -226,24 +230,7 @@ function detectImageType(buffer) {
   return null;
 }
 
-async function extractTextFromImage(
-  imageBuffer,
-  language = DEFAULT_LANGUAGE
-) {
-  if (!Buffer.isBuffer(imageBuffer) || imageBuffer.length === 0) {
-    const error = new Error('Image data is empty or invalid.');
-    error.statusCode = 400;
-    throw error;
-  }
-
-  if (!isSupportedLanguage(language)) {
-    const error = new Error(
-      `Unsupported OCR language "${language}". Supported languages: ${Object.keys(SUPPORTED_LANGUAGES).join(', ')}.`
-    );
-    error.statusCode = 400;
-    throw error;
-  }
-
+async function runTesseractOcr(imageBuffer, language) {
   fs.mkdirSync(CACHE_PATH, { recursive: true });
 
   let worker;
@@ -281,7 +268,8 @@ async function extractTextFromImage(
       text: filtered.text,
       confidence: filtered.confidence,
       noTextDetected: filtered.noTextDetected,
-      language
+      language,
+      provider: 'tesseract'
     };
   })();
 
@@ -305,6 +293,48 @@ async function extractTextFromImage(
     }
     // Prevent unhandled rejection if runOcr fails after timeout wins the race
     runOcr.catch(() => {});
+  }
+}
+
+async function extractTextFromImage(
+  imageBuffer,
+  language = DEFAULT_LANGUAGE,
+  { mimeType = 'image/jpeg' } = {}
+) {
+  if (!Buffer.isBuffer(imageBuffer) || imageBuffer.length === 0) {
+    const error = new Error('Image data is empty or invalid.');
+    error.statusCode = 400;
+    throw error;
+  }
+
+  if (!isSupportedLanguage(language)) {
+    const error = new Error(
+      `Unsupported OCR language "${language}". Supported languages: ${Object.keys(SUPPORTED_LANGUAGES).join(', ')}.`
+    );
+    error.statusCode = 400;
+    throw error;
+  }
+
+  // Primary engine: Tesseract.js (best for printed text, stays local/private)
+  const tesseractResult = await runTesseractOcr(imageBuffer, language);
+
+  if (!tesseractResult.noTextDetected) {
+    return tesseractResult;
+  }
+
+  // Fallback engine: Gemini Vision (handles handwriting, lined paper & confirms no text)
+  if (!isGeminiConfigured()) {
+    return tesseractResult;
+  }
+
+  try {
+    return await extractTextWithGemini(imageBuffer, mimeType, language);
+  } catch (err) {
+    console.error(
+      '[Gemini OCR Fallback Error]',
+      err?.message || err
+    );
+    return tesseractResult;
   }
 }
 

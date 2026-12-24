@@ -146,7 +146,9 @@ async function processOcr(req, res, next) {
       });
     }
 
-    const result = await extractTextFromImage(imageBuffer, language);
+    const result = await extractTextFromImage(imageBuffer, language, {
+      mimeType: detectedType
+    });
 
     const document = await createDocumentRecord(req.supabase, {
       userId: req.user.id,
@@ -161,7 +163,8 @@ async function processOcr(req, res, next) {
         text: result.text,
         confidence: result.confidence,
         noTextDetected: result.noTextDetected,
-        language: result.language
+        language: result.language,
+        provider: result.provider
       },
       alreadyExisted: false
     });

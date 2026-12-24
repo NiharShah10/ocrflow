@@ -455,6 +455,11 @@ function Dashboard() {
                         {ocrResult.text && ocrResult.confidence !== null
                           ? `Confidence: ${ocrResult.confidence}% · `
                           : ''}
+                        {ocrResult.provider === 'gemini'
+                          ? 'Engine: Gemini Vision · '
+                          : ocrResult.provider === 'tesseract'
+                            ? 'Engine: Tesseract.js · '
+                            : ''}
                         Language: {ocrResult.language.toUpperCase()}
                       </span>
                     </div>
